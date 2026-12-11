@@ -17,7 +17,7 @@ import threading
 from datetime import datetime, timedelta
 
 from . import clock
-from .pairs import parse_pair
+from .pairs import canonical, parse_pair
 from .upstream import UpstreamError
 
 
@@ -59,7 +59,7 @@ class RateCache:
     # -- internals ----------------------------------------------------------
 
     def _key(self, raw_pair):
-        return raw_pair.strip()
+        return canonical(raw_pair)
 
     def _is_expired(self, doc):
         fetched_at = doc["fetched_at"]
