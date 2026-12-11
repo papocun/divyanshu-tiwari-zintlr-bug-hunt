@@ -7,10 +7,8 @@
 - keeps a rate history for a "last 24 hours" chart (`history.py`)
 - lets users set price alerts and notifies them (`alerts.py`)
 
-The existing tests in `tests/test_existing_behaviour.py` all pass, but users have reported **6 issues**.
-See [ISSUES.md](ISSUES.md).
-
-You've just joined the team, and these tickets are assigned to you.
+Users reported **6 issues** (#101 to #106, see [ISSUES.md](ISSUES.md)). This submission fixes all six. Each
+issue has its own commit and its own regression tests.
 
 The project uses a tiny in-memory fake of MongoDB (`store.py`) and a fake rate provider
 (`upstream.py`), so it runs with no setup. The bugs are **not** in `store.py`.
@@ -18,18 +16,91 @@ The project uses a tiny in-memory fake of MongoDB (`store.py`) and a fake rate p
 **Project convention:** every timestamp stored in the database is **UTC**.
 
 ## Setup
+You need Python 3.9+ and `pip`. The only package to install is `pytest`. There are no environment variables,
+config files, databases or external services to set up.
+
+**Bash (Linux or macOS):**
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest -q          # all existing tests pass
 ```
+
+**Windows PowerShell:**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+I tested this on Python 3.13 (Windows). I did not test it on older versions.
+
+## Run it
+`rate_alerts` is a Python package. It has no server or command to start, so you use it from Python code.
+Open `python` in the root folder of the repo and paste this:
+
+```python
+from rate_alerts import alerts, history
+from rate_alerts.cache import RateCache
+from rate_alerts.store import Database
+from rate_alerts.upstream import FakeUpstream
+
+db = Database()
+cache = RateCache(db, FakeUpstream())
+
+print(cache.get("USD/INR")["source"])          # live  (the provider was called)
+print(cache.get("usd/inr")["source"])          # cache (same pair, no second call)
+print(len(history.recent(db, "USD/INR")))      # 1
+
+alerts.create_alert(db, "user-1", "USD/INR", "above", 80)   # returns the new alert's id
+print(alerts.send_notifications(db, cache, print))   # user-1 USD/INR is above 80.0, then 1
+print(alerts.send_notifications(db, cache, print))   # 0 (the alert is not sent again)
+```
+
+## Run the tests
+```bash
+python -m pytest -q                                     # all tests
+python -m pytest -q tests/test_existing_behaviour.py    # the original tests
+python -m pytest -q tests/test_issue_101_cache_key.py   # the tests for one issue
+```
+
+| Issue | Test file |
+|---|---|
+| #101 | `tests/test_issue_101_cache_key.py` |
+| #102 | `tests/test_issue_102_import_timestamps.py` |
+| #103 | `tests/test_issue_103_history_utc.py` |
+| #104 | `tests/test_issue_104_expired_refresh.py` |
+| #105 | `tests/test_issue_105_distinct_alerts.py` |
+| #106 | `tests/test_issue_106_repeat_notifications.py` |
+
+## Findings
+[FINDINGS.md](FINDINGS.md) explains each issue in four parts: root cause, fix, tests and side effects.
+
+## Assumptions and decisions
+- **#102: I kept the 10-minute cache rule.** The snapshot is dated midnight, so a request later in the
+  morning still calls the provider. Treating an hours-old rate as fresh is a business decision.
+- **#103: I did not change old history rows.** The database here is in memory, so there is nothing to
+  migrate. `FINDINGS.md` explains how I would fix old rows in a real database.
+- **#104: I kept the 2-second wait limit.** The ticket does not say how fast "quickly" is, so I used the
+  limit already in the code.
+- **#105: "The same alert" means** the same user, pair, direction and threshold, and it is still active.
+- **#104 to #106: I kept the fixes small.** I did not add locking or retries. `FINDINGS.md` lists what can
+  still go wrong.
+
+## AI usage
+See [AI_USAGE.md](AI_USAGE.md).
+
+## Original assignment
+<details>
+<summary>Show the original assignment text</summary>
+
+The existing tests in `tests/test_existing_behaviour.py` all pass, but users have reported **6 issues**.
+See [ISSUES.md](ISSUES.md).
+
+You've just joined the team, and these tickets are assigned to you.
 
 > **Important:** the existing tests only check what already works. They **do not** catch the reported
 > issues, so "all passed" at the start is expected and does **not** mean anything is fixed.
-
-Python 3.9+.
-
----
 
 ## What to do
 
@@ -117,3 +188,5 @@ solution beats a big, half-working one. If you run out of time, list what's left
 
 
 **Suggested time:** 0.5–1 day.
+
+</details>
