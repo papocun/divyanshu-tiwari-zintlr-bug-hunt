@@ -18,8 +18,15 @@ def create_alert(db, user_id, raw_pair, direction, threshold):
     if direction not in VALID_DIRECTIONS:
         raise ValueError("direction must be one of %s" % (VALID_DIRECTIONS,))
     pair = canonical(raw_pair)
+    threshold = float(threshold)
 
-    existing = db["alerts"].find_one({"user_id": user_id, "active": True})
+    existing = db["alerts"].find_one({
+        "user_id": user_id,
+        "pair": pair,
+        "direction": direction,
+        "threshold": threshold,
+        "active": True,
+    })
     if existing:
         return existing["_id"]
 
@@ -27,7 +34,7 @@ def create_alert(db, user_id, raw_pair, direction, threshold):
         "user_id": user_id,
         "pair": pair,
         "direction": direction,
-        "threshold": float(threshold),
+        "threshold": threshold,
         "active": True,
         "created_at": clock.utc_now_naive(),
     })
