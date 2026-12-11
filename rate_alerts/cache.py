@@ -48,13 +48,10 @@ class RateCache:
         worker.start()
         worker.join(timeout=self.refresh_wait_seconds)
 
-        if doc is None:
-            doc = self.rates.find_one({"_id": key})
-            if doc is None:
-                raise RateUnavailable("no rate available for %s" % raw_pair)
-            return self._response(doc, "live")
-
-        return self._response(doc, "cache")
+        latest = self.rates.find_one({"_id": key})
+        if latest is None:
+            raise RateUnavailable("no rate available for %s" % raw_pair)
+        return self._response(latest, "cache" if latest == doc else "live")
 
     # -- internals ----------------------------------------------------------
 
