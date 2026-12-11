@@ -82,7 +82,7 @@ class RateCache:
             upsert=True,
         )
         self.history.insert_one(
-            {"pair": pair, "rate": data["rate"], "recorded_at": clock.server_local_now()}
+            {"pair": pair, "rate": data["rate"], "recorded_at": clock.utc_now_naive()}
         )
 
     @staticmethod
