@@ -14,7 +14,7 @@ How it works:
 """
 
 import threading
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from . import clock
 from .pairs import canonical, parse_pair
@@ -64,7 +64,7 @@ class RateCache:
     def _is_expired(self, doc):
         fetched_at = doc["fetched_at"]
         if isinstance(fetched_at, str):
-            fetched_at = datetime.fromisoformat(fetched_at)
+            fetched_at = clock.parse_utc_naive(fetched_at)
         return clock.utc_now_naive() - fetched_at > self.ttl
 
     def _refresh(self, raw_pair, key):
