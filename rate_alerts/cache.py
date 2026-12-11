@@ -14,10 +14,10 @@ How it works:
 """
 
 import threading
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from . import clock
-from .pairs import parse_pair
+from .pairs import canonical, parse_pair
 from .upstream import UpstreamError
 
 
@@ -48,23 +48,20 @@ class RateCache:
         worker.start()
         worker.join(timeout=self.refresh_wait_seconds)
 
-        if doc is None:
-            doc = self.rates.find_one({"_id": key})
-            if doc is None:
-                raise RateUnavailable("no rate available for %s" % raw_pair)
-            return self._response(doc, "live")
-
-        return self._response(doc, "cache")
+        latest = self.rates.find_one({"_id": key})
+        if latest is None:
+            raise RateUnavailable("no rate available for %s" % raw_pair)
+        return self._response(latest, "cache" if latest == doc else "live")
 
     # -- internals ----------------------------------------------------------
 
     def _key(self, raw_pair):
-        return raw_pair.strip()
+        return canonical(raw_pair)
 
     def _is_expired(self, doc):
         fetched_at = doc["fetched_at"]
         if isinstance(fetched_at, str):
-            fetched_at = datetime.fromisoformat(fetched_at)
+            fetched_at = clock.parse_utc_naive(fetched_at)
         return clock.utc_now_naive() - fetched_at > self.ttl
 
     def _refresh(self, raw_pair, key):
@@ -82,7 +79,7 @@ class RateCache:
             upsert=True,
         )
         self.history.insert_one(
-            {"pair": pair, "rate": data["rate"], "recorded_at": clock.server_local_now()}
+            {"pair": pair, "rate": data["rate"], "recorded_at": clock.utc_now_naive()}
         )
 
     @staticmethod
