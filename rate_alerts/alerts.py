@@ -9,6 +9,7 @@ Price alerts: "tell me when USD/INR goes above 84".
 """
 
 from . import clock
+from .cache import RateUnavailable
 from .pairs import canonical
 
 VALID_DIRECTIONS = ("above", "below")
@@ -40,10 +41,14 @@ def create_alert(db, user_id, raw_pair, direction, threshold):
     })
 
 
-def check_alerts(db, cache, triggered=[]):
+def check_alerts(db, cache):
     """Returns the alerts that fired in this run and deactivates them."""
+    triggered = []
     for alert in db["alerts"].find({"active": True}):
-        rate = cache.get(alert["pair"])["rate"]
+        try:
+            rate = cache.get(alert["pair"])["rate"]
+        except RateUnavailable:
+            continue  # stays active, so the next run checks it again
         if alert["direction"] == "above":
             fired = rate > alert["threshold"]
         else:

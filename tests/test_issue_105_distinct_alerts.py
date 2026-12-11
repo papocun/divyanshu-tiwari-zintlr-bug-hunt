@@ -49,9 +49,7 @@ def test_an_alert_can_be_created_again_after_it_fired(db, first_id):
     assert [a["_id"] for a in db["alerts"].find({"active": True})] == [new_id]
 
 
-def test_both_of_a_users_alerts_can_fire(db, first_id, monkeypatch):
-    # check_alerts() keeps fired alerts in its default list (#106); use a throwaway one here
-    monkeypatch.setattr(check_alerts, "__defaults__", ([],))
+def test_both_of_a_users_alerts_can_fire(db, first_id):
     create_alert(db, "user-1", "EUR/INR", "above", 91)
     check_alerts(db, RateCache(db, FakeUpstream({"USD/INR": 85.0, "EUR/INR": 92.0})))
     # checks the saved state, not the returned list, which is the subject of #106
